@@ -159,6 +159,40 @@ export interface DOMRect2 { top: number; left: number; width: number; height: nu
 
 export type Phase = 'drag' | 'reorder' | 'menu' | 'fill' | 'block-hint' | 'ribbon' | 'speech-clear' | 'run-preview' | 'tooltip' | 'field' | 'theme';
 
+// ─── Tour state persistence ────────────────────────────────────────────────
+
+export const TOUR_STATE_KEY = 'tebiki-chart_tour_state';
+
+export type TourPersistedState = {
+  phase: Phase;
+  dragStageIndex: number;
+  tooltipStep: number;
+  fillPhaseIndex: number;
+  fillDoneCount: number;
+  hintStepDone: boolean;
+  fieldDone: boolean;
+  ribbonStepDone: boolean;
+  speechClearDone: boolean;
+  runPreviewDone: boolean;
+  themeStepDone: boolean;
+  showCompletion: boolean;
+};
+
+export function loadTourState(): Partial<TourPersistedState> | null {
+  try {
+    const raw = localStorage.getItem(TOUR_STATE_KEY);
+    return raw ? (JSON.parse(raw) as TourPersistedState) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTourState(s: TourPersistedState): void {
+  try {
+    localStorage.setItem(TOUR_STATE_KEY, JSON.stringify(s));
+  } catch { /* quota exceeded などを無視 */ }
+}
+
 // ─── Draggable tour panel ──────────────────────────────────────────────────
 
 // ステップをまたいで位置を引き継ぐためのモジュールレベル変数

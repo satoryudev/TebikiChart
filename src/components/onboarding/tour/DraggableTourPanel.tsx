@@ -36,11 +36,11 @@ export function DraggableTourPanel({
     if (!el) return;
 
     const tourPanelPos = getTourPanelPos();
-    if (tourPanelPos) {
+    if (tourPanelPos && tourPanelPos.top > 8) {
       // 前ステップでドラッグ済みの位置を引き継ぐ
       el.style.top       = `${tourPanelPos.top}px`;
       el.style.left      = `${tourPanelPos.left}px`;
-    } else if (initTopRef.current !== undefined) {
+    } else if (initTopRef.current !== undefined && initTopRef.current > 8) {
       // 計算済み top/left で配置
       el.style.top  = `${initTopRef.current}px`;
       el.style.left = `${initLeftRef.current ?? 0}px`;
@@ -52,6 +52,15 @@ export function DraggableTourPanel({
     }
     el.style.bottom    = 'auto';
     el.style.transform = 'none';
+
+    // アンマウント時に現在位置を保存 → 次ステップで引き継ぐ
+    return () => {
+      const left = parseFloat(el.style.left);
+      const top  = parseFloat(el.style.top);
+      if (!isNaN(left) && !isNaN(top)) {
+        setTourPanelPos({ left, top });
+      }
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

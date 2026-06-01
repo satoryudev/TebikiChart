@@ -35,8 +35,15 @@ export default function InteractiveBlockHintStep({
   useEffect(() => {
     const id = requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
-    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', measure); };
-  }, [measure]);
+    // ResizeDivider はウィンドウリサイズを発火しないため ResizeObserver で補完
+    // ブロック要素 (内部 ResizeDivider) と preview-iframe (外部 ResizeDivider) を監視
+    const ro = new ResizeObserver(measure);
+    const blockEl  = document.querySelectorAll<HTMLElement>('[data-block-id]')[domIndex];
+    const iframeEl = document.getElementById('preview-iframe');
+    blockEl  && ro.observe(blockEl);
+    iframeEl && ro.observe(iframeEl);
+    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', measure); ro.disconnect(); };
+  }, [measure, domIndex]);
 
   // ブロックがクリック（⋮ or ダブルクリック）されたら自動進行
   useEffect(() => {

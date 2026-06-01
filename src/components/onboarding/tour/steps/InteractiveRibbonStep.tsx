@@ -84,8 +84,8 @@ export default function InteractiveRibbonStep({ onNext, onSkip }: { onNext: () =
     : [];
 
   // ツールチップをボタンの真下に配置
-  const tTop  = btnRect ? btnRect.top + btnRect.height + 12 : 0;
-  const tLeft = btnRect ? Math.max(8, Math.min(btnRect.left + btnRect.width / 2 - TW / 2, vw - TW - 8)) : 0;
+  const tTop  = btnRect ? btnRect.top + btnRect.height + 12 : undefined;
+  const tLeft = btnRect ? Math.max(8, Math.min(btnRect.left + btnRect.width / 2 - TW / 2, vw - TW - 8)) : undefined;
 
   return createPortal(
     <>

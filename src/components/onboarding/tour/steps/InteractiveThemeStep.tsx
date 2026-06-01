@@ -58,8 +58,8 @@ export default function InteractiveThemeStep({ onNext, onSkip }: { onNext: () =>
     : [];
 
   // ツールチップをボタンの真下・右揃えで表示
-  const tTop  = btnRect ? btnRect.top + btnRect.height + 12 : 0;
-  const tLeft = btnRect ? Math.max(8, btnRect.left + btnRect.width - TW) : 0;
+  const tTop  = btnRect ? btnRect.top + btnRect.height + 12 : undefined;
+  const tLeft = btnRect ? Math.max(8, btnRect.left + btnRect.width - TW) : undefined;
 
   return createPortal(
     <>

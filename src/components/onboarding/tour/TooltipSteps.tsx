@@ -43,8 +43,16 @@ export function TooltipSteps({
 
   useEffect(() => {
     window.addEventListener('resize', updateRect);
-    return () => window.removeEventListener('resize', updateRect);
-  }, [updateRect]);
+    // ResizeDivider はウィンドウリサイズを発火しないため ResizeObserver で補完
+    // ターゲット要素自体 (内部 ResizeDivider によるリサイズ) と
+    // preview-iframe (外部 ResizeDivider によるリサイズ) の両方を監視する
+    const ro = new ResizeObserver(updateRect);
+    const targetEl = document.getElementById(currentStep.targetId);
+    const iframeEl = document.getElementById('preview-iframe');
+    targetEl && ro.observe(targetEl);
+    iframeEl && ro.observe(iframeEl);
+    return () => { window.removeEventListener('resize', updateRect); ro.disconnect(); };
+  }, [updateRect, currentStep.targetId]);
 
   // waitForClick: ターゲット要素のクリックで自動進行
   useEffect(() => {
@@ -76,7 +84,11 @@ export function TooltipSteps({
     };
     const id = requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
-    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', measure); };
+    // ResizeDivider はウィンドウリサイズを発火しないため ResizeObserver で補完
+    const iframeEl = document.getElementById('preview-iframe');
+    const ro = iframeEl ? new ResizeObserver(measure) : null;
+    iframeEl && ro?.observe(iframeEl);
+    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', measure); ro?.disconnect(); };
   }, [step, currentStep.waitForClickIn]);
 
   // rect 確定後に位置を DOM に適用（_tourPanelPos 優先、なければターゲット相対位置）

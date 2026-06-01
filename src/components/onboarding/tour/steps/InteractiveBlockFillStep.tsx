@@ -122,8 +122,17 @@ export default function InteractiveBlockFillStep({
     setSecondRect(null);
     const id = requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
-    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', measure); };
-  }, [measure]);
+    // ResizeDivider はウィンドウリサイズを発火しないため ResizeObserver で補完
+    // ターゲット要素 (内部 ResizeDivider) と preview-iframe (外部 ResizeDivider) の両方を監視
+    const ro = new ResizeObserver(measure);
+    const targetEl  = config?.targetId       ? document.getElementById(config.targetId)       : null;
+    const secondEl  = config?.secondTargetId ? document.getElementById(config.secondTargetId) : null;
+    const iframeEl  = document.getElementById('preview-iframe');
+    targetEl  && ro.observe(targetEl);
+    secondEl  && secondEl !== iframeEl && ro.observe(secondEl);
+    iframeEl  && ro.observe(iframeEl);
+    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', measure); ro.disconnect(); };
+  }, [measure, config?.targetId, config?.secondTargetId]);
 
   const PAD = 6;
 

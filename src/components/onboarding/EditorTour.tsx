@@ -8,6 +8,9 @@ import {
   MENU_STEP_INDEX,
   Phase,
   TOUR_STEPS,
+  TOUR_STATE_KEY,
+  loadTourState,
+  saveTourState,
   setTourPanelPos,
 } from './tour/constants';
 import InteractiveReorderStep from './tour/steps/InteractiveReorderStep';
@@ -35,19 +38,31 @@ interface Props {
 function TourOrchestrator({ onComplete, onSkip, onPhaseChange }: Omit<Props, 'active'>) {
   const blockCount = useEditorStore((s) => s.scenario?.blocks.length ?? 0);
   const blocks     = useEditorStore((s) => s.scenario?.blocks ?? []);
-  const [phase, setPhase]               = useState<Phase>('drag');
-  const [dragStageIndex, setDragStageIndex] = useState(0);
-  const [tooltipStep, setTooltipStep]   = useState(0);
-  const [fillPhaseIndex,  setFillPhaseIndex]  = useState(0);      // 0 = 2nd block, 1 = 3rd block
-  const [fillDoneCount,   setFillDoneCount]   = useState(0);      // 0–2
-  const [hintStepDone,    setHintStepDone]    = useState(false);
-  const [fieldDone,       setFieldDone]       = useState(false);
-  const [ribbonStepDone,  setRibbonStepDone]  = useState(false);
-  const [speechClearDone,  setSpeechClearDone]  = useState(false);
-  const [runPreviewDone,   setRunPreviewDone]   = useState(false);
-  const [themeStepDone,    setThemeStepDone]    = useState(false);
-  const [showCompletion,  setShowCompletion]   = useState(false);
-  const prevBlockCountRef   = useRef(blockCount);
+  // localStorage から保存済み状態を復元（lazy initializer により初回マウント時のみ読み込む）
+  const [phase, setPhase]               = useState<Phase>          (() => { const s = loadTourState(); return s?.phase          ?? 'drag';  });
+  const [dragStageIndex, setDragStageIndex] = useState<number>     (() => { const s = loadTourState(); return s?.dragStageIndex ?? 0;       });
+  const [tooltipStep, setTooltipStep]   = useState<number>         (() => { const s = loadTourState(); return s?.tooltipStep    ?? 0;       });
+  const [fillPhaseIndex,  setFillPhaseIndex]  = useState<number>   (() => { const s = loadTourState(); return s?.fillPhaseIndex  ?? 0;      });
+  const [fillDoneCount,   setFillDoneCount]   = useState<number>   (() => { const s = loadTourState(); return s?.fillDoneCount   ?? 0;      });
+  const [hintStepDone,    setHintStepDone]    = useState<boolean>  (() => { const s = loadTourState(); return s?.hintStepDone    ?? false;  });
+  const [fieldDone,       setFieldDone]       = useState<boolean>  (() => { const s = loadTourState(); return s?.fieldDone       ?? false;  });
+  const [ribbonStepDone,  setRibbonStepDone]  = useState<boolean>  (() => { const s = loadTourState(); return s?.ribbonStepDone  ?? false;  });
+  const [speechClearDone, setSpeechClearDone] = useState<boolean>  (() => { const s = loadTourState(); return s?.speechClearDone ?? false;  });
+  const [runPreviewDone,  setRunPreviewDone]  = useState<boolean>  (() => { const s = loadTourState(); return s?.runPreviewDone  ?? false;  });
+  const [themeStepDone,   setThemeStepDone]   = useState<boolean>  (() => { const s = loadTourState(); return s?.themeStepDone   ?? false;  });
+  const [showCompletion,  setShowCompletion]  = useState<boolean>  (() => { const s = loadTourState(); return s?.showCompletion  ?? false;  });
+  const prevBlockCountRef = useRef(blockCount);
+
+  // 状態が変化するたびに localStorage へ保存
+  useEffect(() => {
+    saveTourState({
+      phase, dragStageIndex, tooltipStep, fillPhaseIndex, fillDoneCount,
+      hintStepDone, fieldDone, ribbonStepDone, speechClearDone, runPreviewDone,
+      themeStepDone, showCompletion,
+    });
+  }, [phase, dragStageIndex, tooltipStep, fillPhaseIndex, fillDoneCount,
+      hintStepDone, fieldDone, ribbonStepDone, speechClearDone, runPreviewDone,
+      themeStepDone, showCompletion]);
 
   useEffect(() => { onPhaseChange?.(phase); }, [phase, onPhaseChange]);
   // 並び替えステップ開始時の speech / spotlight の相対順序を記録
@@ -209,7 +224,15 @@ function TourOrchestrator({ onComplete, onSkip, onPhaseChange }: Omit<Props, 'ac
 
 export default function EditorTour({ active, onComplete, onSkip, onPhaseChange }: Props) {
   if (!active || typeof document === 'undefined') return null;
-  const handleComplete = () => { setTourPanelPos(null); onComplete(); };
-  const handleSkip    = () => { setTourPanelPos(null); onSkip(); };
+  const handleComplete = () => {
+    setTourPanelPos(null);
+    localStorage.removeItem(TOUR_STATE_KEY);
+    onComplete();
+  };
+  const handleSkip = () => {
+    setTourPanelPos(null);
+    localStorage.removeItem(TOUR_STATE_KEY);
+    onSkip();
+  };
   return <TourOrchestrator onComplete={handleComplete} onSkip={handleSkip} onPhaseChange={onPhaseChange} />;
 }
