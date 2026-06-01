@@ -245,6 +245,8 @@ export default function EditorPage() {
     if (previewWRef.current > maxPreview) {
       setWidths((w) => ({ ...w, preview: Math.max(PANEL_MIN, maxPreview) }))
     }
+  // editorOpenKey の変化時のみ発火させたい（幅/折り畳み状態の変化では再実行しない）
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editorOpenKey])
 
   // ブロック設定パネル外クリックで閉じる（チュートリアル中は無効）
@@ -274,6 +276,9 @@ export default function EditorPage() {
 
   useEffect(() => {
     const handler = (e: MessageEvent) => {
+      // プレビュー iframe は同一オリジン（/demo.html）または blob（生成元オリジンを継承）。
+      // 他オリジンからの postMessage は信頼しない（embed/index.ts の検証と対）。
+      if (e.origin !== window.location.origin) return
       if (e.data?.type === 'TEBIKI_CHART_FINISHED') {
         setIsPlaying(false)
         setActiveBlockId(null)
@@ -290,6 +295,8 @@ export default function EditorPage() {
     }
     window.addEventListener('message', handler)
     return () => window.removeEventListener('message', handler)
+  // setActiveBlockId は zustand の安定参照のため依存に含めない
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickRequest, applyPick])
 
   useEffect(() => {

@@ -6,10 +6,23 @@ export interface CustomDocType {
   imageBase64: string
 }
 
+function isCustomDocType(v: unknown): v is CustomDocType {
+  if (!v || typeof v !== 'object') return false
+  const d = v as Record<string, unknown>
+  return (
+    typeof d.id === 'string' &&
+    typeof d.label === 'string' &&
+    typeof d.imageBase64 === 'string' &&
+    d.imageBase64.startsWith('data:image/')
+  )
+}
+
 export function loadCustomDocTypes(): CustomDocType[] {
   if (typeof window === 'undefined') return []
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(isCustomDocType)
   } catch {
     return []
   }

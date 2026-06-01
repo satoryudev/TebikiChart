@@ -7,6 +7,23 @@ const OVERLAY_ID = 'tq-input-overlay'
 const RING_ID = 'tq-input-ring'
 const ERROR_TOOLTIP_ID = 'tq-input-error-tooltip'
 
+// シナリオ作者が指定する validationPattern は信頼できない入力。
+// 不正な正規表現での実行時例外と、過度に長いパターンによる ReDoS を防ぐ。
+const MAX_PATTERN_LENGTH = 200
+function createSafeRegex(pattern: string | undefined): RegExp | null {
+  if (!pattern) return null
+  if (pattern.length > MAX_PATTERN_LENGTH) {
+    console.warn('[TebikiChart] validationPattern too long, ignored')
+    return null
+  }
+  try {
+    return new RegExp(pattern)
+  } catch {
+    console.warn('[TebikiChart] invalid validationPattern, ignored:', pattern)
+    return null
+  }
+}
+
 export function handleInputSpotlight(
   block: InputSpotlightBlock,
   onNext: () => void
@@ -74,7 +91,7 @@ export function handleInputSpotlight(
 
   showBubble(block.message, () => {}, undefined, true, previewAction)
 
-  const regex = block.validationPattern ? new RegExp(block.validationPattern) : null
+  const regex = createSafeRegex(block.validationPattern)
 
   let tooltipResizeHandler: (() => void) | null = null
 

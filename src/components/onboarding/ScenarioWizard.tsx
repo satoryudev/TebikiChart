@@ -68,6 +68,9 @@ export default function ScenarioWizard({ onComplete, onCancel, onboarding = fals
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
+  // handleKey が参照する state（step/title/useTemplate）の変化時に再購読すれば十分。
+  // onCancel/onboarding は安定した props のため依存に含めない。
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, title, useTemplate]);
 
   const handleClose = (action: () => void) => {
