@@ -43,6 +43,12 @@ export function savePreviewData(
   }
 }
 
+function isStoredData(v: unknown): v is StoredData {
+  if (!v || typeof v !== 'object') return false
+  const d = v as Record<string, unknown>
+  return typeof d.fileName === 'string' && typeof d.originalHtml === 'string'
+}
+
 /** 注入済み HTML を window キャッシュから返す。なければ localStorage の元 HTML を返す */
 export function loadPreviewData(scenarioId: string): SessionData | StoredData | null {
   // window キャッシュを優先（注入済みのため即座に Blob 化できる）
@@ -52,7 +58,10 @@ export function loadPreviewData(scenarioId: string): SessionData | StoredData | 
   // localStorage から元 HTML を復元
   try {
     const raw = localStorage.getItem(LS_PREFIX + scenarioId)
-    if (raw) return JSON.parse(raw) as StoredData
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw)
+      if (isStoredData(parsed)) return parsed
+    }
   } catch {
     // ignore
   }

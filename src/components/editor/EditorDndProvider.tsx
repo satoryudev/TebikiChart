@@ -29,7 +29,6 @@ const PALETTE_META: Record<BlockType, { label: string; emoji: string; color: str
   start:            { label: '開始ブロック',       emoji: '▶',  color: 'border-green-300 bg-green-50' },
   end:              { label: '終了ブロック',       emoji: '⏹',  color: 'border-gray-300 bg-gray-50' },
   speech:           { label: '吹き出し',           emoji: '💬', color: 'border-blue-300 bg-blue-50' },
-  spotlight:        { label: 'スポットライト',     emoji: '🔦', color: 'border-amber-300 bg-amber-50' },
   'input-spotlight':{ label: '入力スポットライト', emoji: '✏️', color: 'border-indigo-300 bg-indigo-50' },
   branch:           { label: '条件分岐',           emoji: '🔀', color: 'border-red-300 bg-red-50' },
 }

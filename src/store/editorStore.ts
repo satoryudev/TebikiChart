@@ -55,6 +55,32 @@ export interface PickRequest {
 
 const UNDO_LIMIT = 50
 
+type StoreGet = () => EditorState
+type StoreSet = (partial: Partial<EditorState>) => void
+
+/**
+ * blocks 変更を確定する共通処理: startBlockId を再計算し updatedAt を更新、
+ * 現在の blocks を undo スタックへ退避（上限 UNDO_LIMIT）して redo をクリア、保存する。
+ * autoLink は呼び出し側で適用済みであることを前提とする。
+ * extra で selectedBlockId 等の追加状態を同時に set できる。
+ */
+function commitBlocks(get: StoreGet, set: StoreSet, blocks: Block[], extra: Partial<EditorState> = {}): void {
+  const { scenario, undoStack } = get()
+  if (!scenario) return
+  const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
+  set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [], ...extra })
+  saveScenario(updated)
+}
+
+/** 履歴に積まない blocks 変更（編集・ピック適用など）。startBlockId は据え置く。 */
+function commitBlocksNoHistory(get: StoreGet, set: StoreSet, blocks: Block[], extra: Partial<EditorState> = {}): void {
+  const { scenario } = get()
+  if (!scenario) return
+  const updated = { ...scenario, blocks, updatedAt: new Date().toISOString() }
+  set({ scenario: updated, ...extra })
+  saveScenario(updated)
+}
+
 interface EditorState {
   scenario: Scenario | null
   selectedBlockId: string | null
@@ -123,44 +149,33 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const { scenario } = get()
     if (!scenario) return
     const blocks = scenario.blocks.map((b) => (b.id === block.id ? block : b))
-    const updated = { ...scenario, blocks, updatedAt: new Date().toISOString() }
-    set({ scenario: updated })
-    saveScenario(updated)
+    commitBlocksNoHistory(get, set, blocks)
   },
 
   addBlock: (block) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
-    const blocks = autoLink([...scenario.blocks, block])
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink([...scenario.blocks, block]))
   },
 
   insertBlockAt: (block, index) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
     const arr = [...scenario.blocks]
     arr.splice(index, 0, block)
-    const blocks = autoLink(arr)
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink(arr))
   },
 
   addBlocksAt: (newBlocks, index) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
     const arr = [...scenario.blocks]
     arr.splice(index, 0, ...newBlocks)
-    const blocks = autoLink(arr)
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink(arr))
   },
 
   setBranchChild: (branchId, optionId, block) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
     const branchIdx = scenario.blocks.findIndex((b) => b.id === branchId)
     if (branchIdx === -1) return
@@ -170,14 +185,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return { ...branch, options: branch.options.map(o => o.id === optionId ? { ...o, nextId: block.id } : o) }
     })
     arr.splice(branchIdx + 1, 0, block)
-    const blocks = autoLink(arr)
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink(arr))
   },
 
   addBlocksToBranchChain: (branchId, optionId, newBlocks, index) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
     const branch = scenario.blocks.find((b) => b.id === branchId) as BranchBlock | undefined
     if (!branch) return
@@ -212,14 +224,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       ...linkedChain,
       ...withoutChain.slice(insertAt),
     ]
-    const blocks = autoLink(arr)
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink(arr))
   },
 
   reorderBranchChain: (branchId, optionId, reorderedChain) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
     const branch = scenario.blocks.find((b) => b.id === branchId) as BranchBlock | undefined
     if (!branch) return
@@ -253,26 +262,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       ...linkedChain,
       ...withoutChain.slice(insertAt),
     ]
-    const blocks = autoLink(arr)
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink(arr))
   },
 
   addBranchOption: (branchId, option) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
     const blocks = scenario.blocks.map((b) => {
       if (b.id !== branchId || b.type !== 'branch') return b
       return { ...b, options: [...b.options, option] }
     })
-    const updated = { ...scenario, blocks, updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, blocks)
   },
 
   removeBranchOption: (branchId, optionId) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
     const branch = scenario.blocks.find((b) => b.id === branchId) as BranchBlock | undefined
     if (!branch || branch.options.length <= 2) return
@@ -295,14 +299,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       .filter((b) => !removeIds.has(b.id))
       .map((b) => b.id === branchId ? updatedBranch : b)
 
-    const blocks = autoLink(patchedBlocks)
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink(patchedBlocks))
   },
 
   removeBlock: (id) => {
-    const { scenario, selectedBlockId, undoStack } = get()
+    const { scenario, selectedBlockId } = get()
     if (!scenario) return
 
     const blockToRemove = scenario.blocks.find((b) => b.id === id)
@@ -341,24 +342,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         return b
       })
 
-    const blocks = autoLink(patchedBlocks)
-    const updated = { ...scenario, blocks, startBlockId: getStartBlockId(blocks), updatedAt: new Date().toISOString() }
-    set({
-      scenario: updated,
+    commitBlocks(get, set, autoLink(patchedBlocks), {
       selectedBlockId: selectedBlockId === id ? null : selectedBlockId,
-      undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT),
-      redoStack: [],
     })
-    saveScenario(updated)
   },
 
   reorderBlocks: (blocks) => {
-    const { scenario, undoStack } = get()
+    const { scenario } = get()
     if (!scenario) return
-    const linked = autoLink(blocks)
-    const updated = { ...scenario, blocks: linked, startBlockId: getStartBlockId(linked), updatedAt: new Date().toISOString() }
-    set({ scenario: updated, undoStack: [...undoStack, scenario.blocks].slice(-UNDO_LIMIT), redoStack: [] })
-    saveScenario(updated)
+    commitBlocks(get, set, autoLink(blocks))
   },
 
   updateScenarioMeta: (meta) => {
@@ -383,9 +375,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!block) return
     const updated = { ...block, [pickRequest.field]: value } as Block
     const blocks = scenario.blocks.map((b) => (b.id === updated.id ? updated : b))
-    const newScenario = { ...scenario, blocks, updatedAt: new Date().toISOString() }
-    set({ scenario: newScenario, pickRequest: null })
-    saveScenario(newScenario)
+    commitBlocksNoHistory(get, set, blocks, { pickRequest: null })
   },
 
   cancelPick: () => set({ pickRequest: null }),
